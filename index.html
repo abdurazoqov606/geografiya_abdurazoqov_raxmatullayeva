@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geografiya - Abbos & Jasmina</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap');
+
+        /* --- GLOBAL STYLES --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000;
+            /* MUHIM: orqafon.jpg fayli shu papkada bo'lishi shart */
+            background-image: url('orqafon.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            font-family: 'Orbitron', sans-serif;
+            color: #0ff;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Orqa fon rasmi ko'rinishi uchun qoraytirishni kamaytirdim (0.5 qildim) */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5); 
+            z-index: -1;
+        }
+
+        /* Matrix effekti (orqa fonni yopib qo'ymasligi uchun shaffofligi pasaytirildi) */
+        #matrix-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.15; /* Juda yengil effekt */
+            pointer-events: none;
+        }
+
+        /* --- HEADER --- */
+        header {
+            position: absolute;
+            top: 30px;
+            text-align: center;
+            z-index: 2;
+            width: 100%;
+            text-shadow: 0 0 15px #00e5ff;
+        }
+
+        h1 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #00f260, #0575e6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        h2 {
+            font-size: 1.8rem;
+            color: #fff;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            border-top: 2px solid #0ff;
+            border-bottom: 2px solid #0ff;
+            display: inline-block;
+            padding: 5px 20px;
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        /* --- MAIN WHEEL / BUTTON --- */
+        .wheel-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            margin-top: 50px;
+        }
+
+        .spin-btn {
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            /* Tugma foni biroz shaffof, orqa fon ko'rinib turadi */
+            background: radial-gradient(circle, rgba(0, 20, 40, 0.9) 0%, rgba(0, 0, 0, 1) 100%);
+            border: 4px solid #00e5ff;
+            box-shadow: 0 0 40px #00e5ff, inset 0 0 20px #00e5ff;
+            color: #fff;
+            font-size: 2.2rem;
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            position: relative;
+            outline: none;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            text-shadow: 0 0 10px #fff;
+            animation: pulse-glow 2s infinite;
+        }
+
+        .spin-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 60px #0f0, inset 0 0 30px #0f0;
+            border-color: #0f0;
+            color: #0f0;
+        }
+
+        .spinning {
+            animation: spin-animation 0.5s linear infinite !important;
+            pointer-events: none;
+            border-color: #ff0055 !important;
+            box-shadow: 0 0 80px #ff0055 !important;
+            color: #ff0055 !important;
+            background: rgba(0, 0, 0, 1);
+        }
+
+        /* Tashqi bezak halqalari */
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px dashed rgba(0, 229, 255, 0.5);
+            pointer-events: none;
+        }
+
+        .ring-1 { width: 340px; height: 340px; border-color: #00e5ff; animation: rotate-ring 8s linear infinite; border-width: 3px; }
+        .ring-2 { width: 380px; height: 380px; border-color: #00ff88; animation: rotate-ring 12s linear infinite reverse; opacity: 0.7; border-style: dotted; }
+        .ring-3 { width: 440px; height: 440px; border: 1px solid rgba(255, 255, 255, 0.2); animation: pulse-ring 3s infinite; }
+
+        /* --- SAVOL OYNASI (MODAL) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85); /* Orqa fonni xira qilish */
+            backdrop-filter: blur(10px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .modal-active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .card {
+            background: linear-gradient(135deg, rgba(10, 20, 30, 0.95), rgba(0, 0, 0, 0.98));
+            border: 2px solid #00e5ff;
+            border-radius: 20px;
+            padding: 50px;
+            width: 90%;
+            max-width: 900px;
+            text-align: center;
+            box-shadow: 0 0 80px rgba(0, 229, 255, 0.4);
+            position: relative;
+            transform: scale(0.8);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-active .card {
+            transform: scale(1);
+        }
+
+        .card h3 {
+            font-size: 1.5rem;
+            color: #888;
+            margin-bottom: 20px;
+            font-family: 'Rajdhani', sans-serif;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .question-text {
+            font-size: 2.5rem;
+            color: #fff;
+            margin-bottom: 40px;
+            font-weight: bold;
+            line-height: 1.3;
+            text-shadow: 0 4px 10px #000;
+        }
+
+        .answer-box {
+            background: rgba(0, 50, 0, 0.8);
+            border: 2px solid #0f0;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 15px;
+            display: none;
+            font-size: 2rem;
+            color: #0f0;
+            font-weight: bold;
+            box-shadow: inset 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+
+        /* Tugmalar */
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            border: none;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin: 15px;
+            transition: 0.3s;
+            border-radius: 5px;
+        }
+
+        .btn-show {
+            background: transparent;
+            border: 2px solid #ff00de;
+            color: #ff00de;
+            box-shadow: 0 0 20px rgba(255, 0, 222, 0.5);
+        }
+
+        .btn-show:hover {
+            background: #ff00de;
+            color: #fff;
+            box-shadow: 0 0 40px #ff00de;
+        }
+
+        .btn-close {
+            background: transparent;
+            border: 2px solid #00e5ff;
+            color: #00e5ff;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.5);
+        }
+
+        .btn-close:hover {
+            background: #00e5ff;
+            color: #000;
+            box-shadow: 0 0 40px #00e5ff;
+        }
+
+        /* --- ANIMATSIYALAR --- */
+        @keyframes spin-animation {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes rotate-ring {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 0.2; }
+            50% { transform: scale(1.05); opacity: 0.5; }
+            100% { transform: scale(1); opacity: 0.2; }
+        }
+
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 30px #00e5ff; }
+            50% { box-shadow: 0 0 60px #00e5ff; }
+            100% { box-shadow: 0 0 30px #00e5ff; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Matrix Effekt (Shaffofligi pasaytirildi) -->
+    <canvas id="matrix-canvas"></canvas>
+
+    <header>
+        <h1>Abdurazoqov Abbos <br> <span style="font-size: 0.7em; color: white;">&</span> <br> Raxmatullayeva Jasmina</h1>
+        <h2>GEOGRAFIYA FANI</h2>
+    </header>
+
+    <div class="wheel-container">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <div class="ring ring-3"></div>
+        <button id="spinBtn" class="spin-btn">
+            BOSHLASH
+            <span style="font-size: 0.9rem; margin-top: 5px; color: #aaa; font-weight: normal;">AYLANTIRISH</span>
+        </button>
+    </div>
+
+    <!-- SAVOL OYNASI -->
+    <div class="modal-overlay" id="modal">
+        <div class="card">
+            <h3>SAVOL RAQAMI: <span id="qNum" style="color: #00e5ff; font-weight: bold;">0</span></h3>
+            <div class="question-text" id="questionText">
+                Savol yuklanmoqda...
+            </div>
+            
+            <div class="answer-box" id="answerBox">
+                Javob yuklanmoqda...
+            </div>
+
+            <div style="margin-top: 30px;">
+                <button class="btn btn-show" id="showAnsBtn">JAVOBNI KO'RISH</button>
+                <button class="btn btn-close" id="closeBtn">ORQAGA QAYTISH</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIO PLAYER -->
+    <audio id="audioPlayer"></audio>
+
+    <script>
+        // --- 1. SAVOLLAR BAZASI (Geografiya - Tojikiston) ---
+        const database = [
+            { q: "Tojikiston Respublikasi qaysi mintaqada joylashgan?", a: "Markaziy Osiyoning janubi-sharqida." },
+            { q: "Tojikistonning chegaradosh davlatlarini sanab bering.", a: "Shimolda Qirg'iziston, G'arbda O'zbekiston, Janubda Afg'oniston, Sharqda Xitoy." },
+            { q: "Mamlakat hududining necha foizini tog'lar egallaydi?", a: "93 foizini." },
+            { q: "Tojikistonning eng baland nuqtasi qaysi va uning balandligi qancha?", a: "Ismoil Somoniy cho'qqisi, 7495 metr." },
+            { q: "Tojikistonda qanday qazilma boyliklari (rudalar) mavjud?", a: "Uran, oltin, kumush va polimetall rudalari." },
+            { q: "Tojikistonning eng yirik gidroenergetika inshooti qaysi?", a: "Vaxsh daryosidagi Norak GESi." },
+            { q: "1911-yilgi zilzila natijasida hosil bo'lgan yirik ko'l qaysi?", a: "Sarez ko'li." },
+            { q: "Mamlakat aholisining qancha qismi vodiylarda yashaydi?", a: "Aholining asosiy qismi (Vaxsh, Hisor, Farg'ona vodiylari)." },
+            { q: "Tojikiston aholisining etnik tarkibida tojiklar necha foizni tashkil qiladi?", a: "Taxminan 85 foizni." },
+            { q: "Mamlakatda aholi soni bo'yicha ikkinchi o'rinda turadigan millat qaysi?", a: "O'zbeklar (1 mln kishidan ortiq)." },
+            { q: "Tojikistondagi yagona muxtor viloyat qanday ataladi?", a: "Tog'li Badaxshon muxtor viloyati." },
+            { q: "Tojikiston iqtisodiyoti qanday yo'nalishga ega?", a: "Agrar-industrial yo'nalishga ega." },
+            { q: "Mamlakatning eng yirik sanoat korxonasi nima va u qayerda joylashgan?", a: "Tojikiston alyuminiy zavodi (TALCO), Tursunzoda shahrida." },
+            { q: "Alyuminiy zavodi ishlashi uchun xomashyo qayerdan olinadi?", a: "Xomashyo asosan Rossiyadan keltiriladi." },
+            { q: "Tojikiston qishloq xo'jaligining asosiy eksport mahsulotlari nimalar?", a: "Paxta va turli mevalar." },
+            { q: "Tog'-yaylov chorvachiligida qaysi hayvonlar asosan boqiladi?", a: "Qoramol va qo'toslar (yaklar)." },
+            { q: "Tojikiston poytaxti qaysi shahar?", a: "Dushanbe shahri." },
+            { q: "Mamlakatning yirik shaharlaridan qaysilarini bilasiz?", a: "Xo'jand, Boxtar (sobiq Qo'rg'onteppa) va Ko'lob." },
+            { q: "Nima sababdan Tojikistonda quruqlik transportini rivojlantirish qiyin?", a: "Murakkab tog'li relyef tufayli." },
+            { q: "O'rta Osiyoning eng ser-suv daryolari qaysilar (Tojikistondan oqib o'tadigan)?", a: "Panj, Vaxsh, Amudaryo, Sirdaryo, Zarafshon." },
+            { q: "Tojikistonning dengizga chiqish imkoniyati bormi?", a: "Yo'q, u ichki quruqlik davlati." },
+            { q: "Tog'li Badaxshonda qanday mahalliy elatlar yashaydi?", a: "Vaxanlar, rushanlar, ish-kashimlar, yozg'ulamlar." },
+            { q: "Tojikiston aholisining urbanizatsiya (shaharlashuv) darajasi qanday?", a: "Mintaqada eng past (27% atrofida, 2018-yil)." },
+            { q: "Iskandarko'l qaysi turdagi ko'llar sirasiga kiradi?", a: "Tog' to'g'onli ko'li." },
+            { q: "Respublikaning boshqaruv shakli qanday?", a: "Prezidentlik respublikasi." }
+        ];
+
+        // --- 2. LOGIKA ---
+        const spinBtn = document.getElementById('spinBtn');
+        const modal = document.getElementById('modal');
+        const qNumEl = document.getElementById('qNum');
+        const questionTextEl = document.getElementById('questionText');
+        const answerBoxEl = document.getElementById('answerBox');
+        const showAnsBtn = document.getElementById('showAnsBtn');
+        const closeBtn = document.getElementById('closeBtn');
+        const audioPlayer = document.getElementById('audioPlayer');
+
+        let currentMusicIndex = 1; 
+        let isSpinning = false;
+
+        // Musiqa navbati (1 dan 10 gacha)
+        function getNextMusic() {
+            const musicSrc = `musiqa${currentMusicIndex}.mp3`;
+            currentMusicIndex++;
+            if (currentMusicIndex > 10) currentMusicIndex = 1;
+            return musicSrc;
+        }
+
+        // Tasodifiy savol
+        function getRandomQuestion() {
+            const randomIndex = Math.floor(Math.random() * database.length);
+            return { index: randomIndex + 1, data: database[randomIndex] };
+        }
+
+        // Boshlash tugmasi
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            
+            isSpinning = true;
+            spinBtn.classList.add('spinning');
+            spinBtn.innerHTML = "AYLANMOQDA...";
+
+            // Musiqa
+            const musicFile = getNextMusic();
+            audioPlayer.src = musicFile;
+            audioPlayer.volume = 1.0;
+            audioPlayer.play().catch(e => console.log("Audio play error: " + e));
+
+            // Tasodifiy vaqt (8 - 15 soniya)
+            const randomTime = Math.floor(Math.random() * (15000 - 8000 + 1)) + 8000;
+
+            setTimeout(() => {
+                finishSpin();
+            }, randomTime);
+        });
+
+        function finishSpin() {
+            spinBtn.classList.remove('spinning');
+            spinBtn.innerHTML = `BOSHLASH<span style="font-size: 0.9rem; margin-top: 5px; color: #aaa; font-weight: normal;">AYLANTIRISH</span>`;
+            isSpinning = false;
+
+            audioPlayer.pause();
+            audioPlayer.currentTime = 0;
+
+            // Savol chiqarish
+            const q = getRandomQuestion();
+            qNumEl.textContent = q.index;
+            questionTextEl.textContent = q.data.q;
+            answerBoxEl.textContent = q.data.a;
+            
+            answerBoxEl.style.display = 'none';
+            showAnsBtn.style.display = 'inline-block';
+            modal.classList.add('modal-active');
+        }
+
+        showAnsBtn.addEventListener('click', () => {
+            answerBoxEl.style.display = 'block';
+            showAnsBtn.style.display = 'none';
+        });
+
+        closeBtn.addEventListener('click', () => {
+            modal.classList.remove('modal-active');
+        });
+
+        // --- 3. MATRIX BACKGROUND (Engil rejim) ---
+        const canvas = document.getElementById('matrix-canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const letters = "01GEOGRAFIYAABJ";
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+
+        for (let x = 0; x < columns; x++) { drops[x] = 1; }
+
+        function drawMatrix() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#0ff"; // Moviy rang
+            ctx.font = fontSize + "px arial";
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = letters.charAt(Math.floor(Math.random() * letters.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 50);
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+    </script>
+</body>
+</html>
